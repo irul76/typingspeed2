@@ -1,0 +1,686 @@
+<!-- TAMBAHKAN SEBELUM </body> -->
+
+<script>
+/* =========================
+   TYPECRAFT CORE SYSTEM
+========================= */
+
+/* ---------- USER DATA ---------- */
+const appState = {
+  xp: Number(localStorage.getItem("tc_xp")) || 0,
+  streak: Number(localStorage.getItem("tc_streak")) || 0,
+  bestWpm: Number(localStorage.getItem("tc_best_wpm")) || 0,
+  tests: Number(localStorage.getItem("tc_tests")) || 0,
+  username: localStorage.getItem("tc_user") || "Typer",
+  level: 1
+};
+
+/* ---------- ENGLISH SENTENCES ---------- */
+const englishSentences = [
+{
+en:"How are you today?",
+id:"Apa kabar kamu hari ini?"
+},
+{
+en:"Programming is very fun to learn.",
+id:"Pemrograman sangat menyenangkan untuk dipelajari."
+},
+{
+en:"Practice makes perfect.",
+id:"Latihan membuat sempurna."
+},
+{
+en:"I want to become a software developer.",
+id:"Saya ingin menjadi software developer."
+},
+{
+en:"Typing every day improves your speed.",
+id:"Mengetik setiap hari meningkatkan kecepatanmu."
+},
+{
+en:"Never stop learning new things.",
+id:"Jangan pernah berhenti belajar hal baru."
+},
+{
+en:"Success comes from consistency.",
+id:"Kesuksesan datang dari konsistensi."
+}
+];
+
+/* ---------- CODE CHALLENGES ---------- */
+const codeChallenges = {
+html:[
+{
+title:"Simple Heading",
+desc:"Type the heading correctly.",
+difficulty:"Easy",
+code:`<h1>Hello World</h1>`
+},
+{
+title:"Button",
+desc:"Create a button.",
+difficulty:"Easy",
+code:`<button>Click Me</button>`
+},
+{
+title:"Card Component",
+desc:"Simple card component.",
+difficulty:"Medium",
+code:`<div class="card">
+  <h2>Title</h2>
+  <p>Hello World</p>
+</div>`
+}
+],
+
+css:[
+{
+title:"Center Box",
+desc:"Center using flexbox.",
+difficulty:"Easy",
+code:`body{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+}`
+}
+],
+
+js:[
+{
+title:"Function",
+desc:"Simple JS function.",
+difficulty:"Easy",
+code:`function hello(){
+  console.log("Hello World");
+}`
+}
+]
+};
+
+/* =========================
+   NAVIGATION
+========================= */
+
+function navigate(page){
+
+document.querySelectorAll(".page").forEach(p=>{
+p.classList.remove("active");
+});
+
+document
+.getElementById("page-"+page)
+.classList.add("active");
+
+document
+.getElementById("topbar-title")
+.textContent =
+page.charAt(0).toUpperCase()+page.slice(1);
+
+}
+
+/* =========================
+   DASHBOARD
+========================= */
+
+function updateDashboard(){
+
+document.getElementById("tb-xp").textContent =
+appState.xp;
+
+document.getElementById("tb-streak").textContent =
+appState.streak;
+
+document.getElementById("hero-name").textContent =
+appState.username;
+
+document.getElementById("stat-bestwpm").textContent =
+appState.bestWpm;
+
+document.getElementById("stat-tests").textContent =
+appState.tests;
+
+document.getElementById("prof-name").textContent =
+appState.username;
+
+document.getElementById("prof-xp").textContent =
+appState.xp;
+
+document.getElementById("prof-streak").textContent =
+appState.streak;
+
+}
+
+/* =========================
+   TYPING TEST SYSTEM
+========================= */
+
+let currentSentence = "";
+let currentTranslation = "";
+let currentIndex = 0;
+let typingStart = null;
+let typingErrors = 0;
+let timeLimit = 30;
+let timer = null;
+let timeLeft = 30;
+
+const typingDisplay =
+document.getElementById("typing-text-chars");
+
+const translationText =
+document.getElementById("translation-text");
+
+const typingArea =
+document.getElementById("main-typing-area");
+
+/* CREATE INPUT */
+const typingInput = document.createElement("textarea");
+
+typingInput.className = "typing-input";
+
+typingInput.placeholder =
+"Start typing here...";
+
+typingInput.autocomplete = "off";
+
+typingInput.spellcheck = false;
+
+typingArea.appendChild(typingInput);
+
+function randomSentence(){
+
+const random =
+englishSentences[
+Math.floor(Math.random()*englishSentences.length)
+];
+
+currentSentence = random.en;
+currentTranslation = random.id;
+
+translationText.textContent =
+currentTranslation;
+
+renderTypingText("");
+
+typingInput.value = "";
+
+currentIndex = 0;
+typingErrors = 0;
+typingStart = null;
+
+document.getElementById("live-wpm").textContent = 0;
+document.getElementById("live-errors").textContent = 0;
+document.getElementById("live-cpm").textContent = 0;
+document.getElementById("live-chars").textContent = 0;
+document.getElementById("live-acc").textContent = "100%";
+
+timeLeft = timeLimit;
+
+document.getElementById("timer-display")
+.textContent = timeLeft;
+
+clearInterval(timer);
+
+}
+
+function renderTypingText(userInput){
+
+typingDisplay.innerHTML = "";
+
+for(let i=0;i<currentSentence.length;i++){
+
+const span = document.createElement("span");
+
+span.textContent = currentSentence[i];
+
+span.classList.add("char");
+
+if(i < userInput.length){
+
+if(userInput[i] === currentSentence[i]){
+span.classList.add("correct");
+}else{
+span.classList.add("wrong");
+}
+
+}else if(i === userInput.length){
+
+span.classList.add("current");
+
+}else{
+
+span.classList.add("pending");
+
+}
+
+typingDisplay.appendChild(span);
+
+}
+
+}
+
+typingInput.addEventListener("input",(e)=>{
+
+const value = e.target.value;
+
+if(!typingStart){
+
+typingStart = Date.now();
+
+timer = setInterval(()=>{
+
+timeLeft--;
+
+document.getElementById("timer-display")
+.textContent = timeLeft;
+
+const percent =
+(timeLeft/timeLimit)*100;
+
+document.getElementById("timer-bar")
+.style.width = percent+"%";
+
+if(timeLeft <= 0){
+
+clearInterval(timer);
+finishTypingTest();
+
+}
+
+},1000);
+
+}
+
+renderTypingText(value);
+
+let correct = 0;
+
+for(let i=0;i<value.length;i++){
+
+if(value[i] === currentSentence[i]){
+correct++;
+}
+
+}
+
+typingErrors = value.length - correct;
+
+const accuracy =
+value.length > 0
+? Math.round((correct/value.length)*100)
+: 100;
+
+const minutes =
+(Date.now()-typingStart)/60000;
+
+const wpm =
+Math.round((correct/5)/minutes) || 0;
+
+const cpm =
+Math.round(correct/minutes) || 0;
+
+document.getElementById("live-wpm")
+.textContent = wpm;
+
+document.getElementById("live-errors")
+.textContent = typingErrors;
+
+document.getElementById("live-cpm")
+.textContent = cpm;
+
+document.getElementById("live-chars")
+.textContent = correct;
+
+document.getElementById("live-acc")
+.textContent = accuracy+"%";
+
+if(value === currentSentence){
+
+finishTypingTest();
+
+}
+
+});
+
+function finishTypingTest(){
+
+clearInterval(timer);
+
+const wpm =
+Number(document.getElementById("live-wpm").textContent);
+
+const acc =
+document.getElementById("live-acc").textContent;
+
+document.getElementById("res-wpm").textContent =
+wpm;
+
+document.getElementById("res-acc").textContent =
+acc;
+
+document.getElementById("res-errors").textContent =
+typingErrors;
+
+document.getElementById("res-cpm").textContent =
+document.getElementById("live-cpm").textContent;
+
+document.getElementById("res-chars").textContent =
+document.getElementById("live-chars").textContent;
+
+const xpEarned = Math.max(10,wpm);
+
+document.getElementById("res-xp").textContent =
+"+"+xpEarned;
+
+document.getElementById("result-screen")
+.classList.add("show");
+
+appState.xp += xpEarned;
+appState.tests++;
+
+if(wpm > appState.bestWpm){
+appState.bestWpm = wpm;
+}
+
+localStorage.setItem("tc_xp",appState.xp);
+localStorage.setItem("tc_tests",appState.tests);
+localStorage.setItem("tc_best_wpm",appState.bestWpm);
+
+updateDashboard();
+
+showToast("Typing test complete!");
+
+}
+
+/* =========================
+   CODE TYPING SYSTEM
+========================= */
+
+let currentLang = "html";
+let currentChallenge = 0;
+let targetCode = "";
+let codeStart = null;
+let codeErrors = 0;
+
+const codeDisplay =
+document.getElementById("code-display");
+
+const codeInput =
+document.getElementById("code-hidden-input");
+
+const preview =
+document.getElementById("preview-frame");
+
+function loadChallenge(){
+
+const challenge =
+codeChallenges[currentLang][currentChallenge];
+
+targetCode = challenge.code;
+
+document.getElementById("challenge-title")
+.textContent = challenge.title;
+
+document.getElementById("challenge-desc")
+.textContent = challenge.desc;
+
+document.getElementById("challenge-diff")
+.textContent = challenge.difficulty;
+
+renderCode("");
+
+codeInput.value = "";
+
+updatePreview("");
+
+}
+
+function renderCode(userText=""){
+
+codeDisplay.innerHTML = "";
+
+const lines = targetCode.split("\n");
+
+lines.forEach((line,lineIndex)=>{
+
+const row = document.createElement("div");
+
+const lineNum = document.createElement("span");
+
+lineNum.className = "line-numbers";
+
+lineNum.textContent = lineIndex+1;
+
+row.appendChild(lineNum);
+
+for(let i=0;i<line.length;i++){
+
+const globalIndex =
+targetCode
+.split("\n")
+.slice(0,lineIndex)
+.join("\n").length
++ lineIndex
++ i;
+
+const span = document.createElement("span");
+
+span.textContent = line[i];
+
+if(globalIndex < userText.length){
+
+if(userText[globalIndex] === targetCode[globalIndex]){
+
+span.style.color = "#5de0a0";
+
+}else{
+
+span.style.color = "#f76a6a";
+
+}
+
+}else{
+
+span.style.color = "#666";
+
+}
+
+row.appendChild(span);
+
+}
+
+codeDisplay.appendChild(row);
+
+});
+
+}
+
+function updatePreview(code){
+
+if(currentLang === "html"){
+
+preview.srcdoc = code;
+
+}else{
+
+preview.srcdoc =
+`<pre style="font-family:monospace;padding:20px">
+${code.replace(/</g,"&lt;")}
+</pre>`;
+
+}
+
+}
+
+function handleCodeInput(e){
+
+const value = e.target.value;
+
+if(!codeStart){
+
+codeStart = Date.now();
+
+}
+
+renderCode(value);
+
+let correct = 0;
+
+for(let i=0;i<value.length;i++){
+
+if(value[i] === targetCode[i]){
+correct++;
+}
+
+}
+
+codeErrors = value.length - correct;
+
+const accuracy =
+value.length > 0
+? Math.round((correct/value.length)*100)
+: 100;
+
+const minutes =
+(Date.now()-codeStart)/60000;
+
+const wpm =
+Math.round((correct/5)/minutes) || 0;
+
+document.getElementById("code-wpm")
+.textContent = wpm;
+
+document.getElementById("code-wpm-display")
+.textContent = wpm+" WPM";
+
+document.getElementById("code-acc")
+.textContent = accuracy+"%";
+
+const progress =
+Math.round((value.length/targetCode.length)*100);
+
+document.getElementById("code-progress")
+.textContent = progress+"%";
+
+document.getElementById("code-errors")
+.textContent = codeErrors;
+
+updatePreview(value);
+
+if(value === targetCode){
+
+showToast("Challenge complete!");
+
+appState.xp += 50;
+
+localStorage.setItem("tc_xp",appState.xp);
+
+updateDashboard();
+
+}
+
+}
+
+function handleCodeKey(e){}
+
+function nextChallenge(){
+
+currentChallenge++;
+
+if(currentChallenge >=
+codeChallenges[currentLang].length){
+
+currentChallenge = 0;
+
+}
+
+loadChallenge();
+
+}
+
+function setLang(lang){
+
+currentLang = lang;
+
+currentChallenge = 0;
+
+loadChallenge();
+
+}
+
+/* =========================
+   SETTINGS
+========================= */
+
+function updateUsername(name){
+
+appState.username = name || "Typer";
+
+localStorage.setItem("tc_user",appState.username);
+
+updateDashboard();
+
+}
+
+function toggleSetting(name){
+
+const toggle =
+document.getElementById("toggle-"+name);
+
+toggle.classList.toggle("on");
+
+}
+
+function setTimeLimit(time,btn){
+
+timeLimit = time;
+
+document.querySelectorAll(".config-btn")
+.forEach(b=>b.classList.remove("active"));
+
+btn.classList.add("active");
+
+randomSentence();
+
+}
+
+/* =========================
+   TOAST
+========================= */
+
+function showToast(msg){
+
+const toast =
+document.getElementById("toast");
+
+document.getElementById("toast-msg")
+.textContent = msg;
+
+toast.classList.add("show");
+
+setTimeout(()=>{
+toast.classList.remove("show");
+},2500);
+
+}
+
+/* =========================
+   INIT
+========================= */
+
+function init(){
+
+updateDashboard();
+
+randomSentence();
+
+loadChallenge();
+
+document.getElementById("settings-username")
+.value = appState.username;
+
+}
+
+init();
+
+</script>
